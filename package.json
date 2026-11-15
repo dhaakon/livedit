@@ -1,6 +1,6 @@
 {
   "name": "@dhaakon/livedit",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "description": "Voice-to-change editing for websites: say what should change, review a checklist, and an agent (Claude Code, Codex or a local model) edits your own repository. A local daemon and an in-page edit bar.",
   "keywords": [
