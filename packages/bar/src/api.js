@@ -116,3 +116,15 @@ export function currentView() {
   const m = /(?:^|;\s*)le_view=([^;]+)/.exec(document.cookie);
   return m ? decodeURIComponent(m[1]) : 'live';
 }
+
+/**
+ * Where a sketch image is. The daemon gives `api/sketches/<file>` paths
+ * (an <img> can't send the token header, so it rides in the query); a host
+ * without a daemon (the docs demo) may hand back blob: or absolute URLs.
+ */
+export function sketchUrl(path) {
+  if (!path) return '';
+  if (/^(blob:|data:|https?:|\/)/.test(path)) return path;
+  const rel = path.includes('/') ? path : `api/sketches/${encodeURIComponent(path)}`;
+  return `${BASE}${rel}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+}

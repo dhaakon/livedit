@@ -193,6 +193,40 @@ audio { height: 30px; max-width: 220px; }
   margin: 8px 0 0; padding: 10px; background: var(--dhk-surface-inset); border: 1px solid var(--dhk-border); color: var(--dhk-text);
 }
 
+/* ------------------------------------------------------------ draw mode */
+
+/* Tools on the left, sending on the right; two rows on a phone. */
+.le-draw { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.le-draw__tools, .le-draw__send { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.le-swatches, .le-sizes, .le-history-btns { display: inline-flex; }
+.le-swatches > * + *, .le-sizes > * + * { margin-left: -1px; }
+.le-swatch.dhk-btn, .le-size.dhk-btn { width: var(--dhk-control-height-md); padding: 0; }
+.le-swatch__dot { display: block; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(16, 16, 16, 0.25); }
+/* The chosen ink is ringed, not filled, so its colour stays visible. */
+.le .le-swatch[aria-pressed='true'], .le .le-swatch[aria-pressed='true']:hover {
+  background: var(--dhk-bg); color: var(--dhk-text); border-color: var(--dhk-text); box-shadow: inset 0 0 0 2px var(--dhk-text); z-index: 1;
+}
+/* Black or white, whichever shows on the page under the pen. */
+.le .le-swatch__dot--auto { background: linear-gradient(135deg, #101010 50%, #f4f2ec 50%) !important; box-shadow: inset 0 0 0 1px rgba(16, 16, 16, 0.6); }
+.le-swatch:disabled .le-swatch__dot, .le-swatch[data-disabled] .le-swatch__dot { opacity: 0.3; }
+.le-size__dot { display: block; border-radius: 50%; background: currentColor; }
+.le-caption.le-caption--draw { margin: 0 0 8px; min-width: 0; font-size: 15px; }
+.le-chip .le-chip__open {
+  display: block; width: auto; height: auto; padding: 0; border: 0; background: none;
+  color: var(--dhk-text); font: inherit; font-size: 13px; cursor: pointer;
+}
+@media (max-width: 1180px) {
+  .le-draw .le-label { display: none; }
+  .le-draw .le-tools .dhk-btn { width: var(--dhk-control-height-md); padding: 0; gap: 0; }
+}
+
+/* A sketch, as saved: thumbnails in notes and beside checklist items. */
+.le-sketches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.le-sketches a { display: block; line-height: 0; }
+.le-sketches img { display: block; height: 84px; width: auto; max-width: 100%; border: 1px solid var(--dhk-border); background: var(--dhk-surface-inset); }
+.le-sketches--small { margin-top: 6px; }
+.le-sketches--small img { height: 52px; }
+
 /* Phones: tools + versions share one compact row; status, notes and chips
    get their own full-width row underneath; the sheet becomes a bottom sheet
    resting on the bar. Controls grow to comfortable touch sizes. */
@@ -225,8 +259,22 @@ audio { height: 30px; max-width: 220px; }
   .le-history .le-card.dhk-card { grid-template-columns: 76px 1fr; gap: 10px; }
   .le-history img, .le-thumb-empty { width: 76px; height: 56px; }
   .le .dhk-toaster { left: 12px; right: 12px; width: auto; }
+
+  .le-draw { gap: 8px; }
+  .le-draw__tools, .le-draw__send { width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .le-draw__tools { justify-content: space-between; }
+  .le-draw__send > .le-rec { margin-left: auto; }
+  .le-swatch.dhk-btn, .le-size.dhk-btn { width: 34px; }
+  .le-draw .le-icon-btn.dhk-btn { width: 36px; }
 }
 /* Narrow phones: stepping between versions happens in History (tap the version). */
 @media (max-width: 480px) {
   .le-stepper .le-icon-btn { display: none; }
+}
+/* The smallest phones: tighter tools so the first row still fits. */
+@media (max-width: 380px) {
+  .le-row { gap: 6px; }
+  .le-row .le-tools .dhk-btn { width: 34px; }
+  .le-rec.dhk-btn { padding-inline: 8px; }
+  .le-version.dhk-btn { padding-inline: 6px; }
 }

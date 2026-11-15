@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Brush lab</title>
+    <style>
+      :root { color-scheme: light; font-family: ui-sans-serif, system-ui, sans-serif; color: #101010; background: #f4f2ec; }
+      body { margin: 0; }
+      main { max-width: 880px; margin: 0 auto; padding: 32px 20px 240px; }
+      h1 { font-size: 44px; font-weight: 300; margin: 24px 0 8px; }
+      h2 { font-size: 26px; font-weight: 400; margin: 56px 0 12px; }
+      p { line-height: 1.55; max-width: 62ch; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .card { background: #fff; border: 1px solid #d8d6ce; padding: 16px; min-height: 140px; }
+      .photo { height: 220px; background: linear-gradient(135deg, #d9d4c5, #b9b2a0); display: grid; place-items: center; color: #5b5648; }
+      .cta { display: inline-block; padding: 12px 20px; background: #101010; color: #f4f2ec; text-decoration: none; }
+      #panel {
+        position: fixed; top: 12px; right: 12px; z-index: 2147483647; width: 300px; max-height: calc(100vh - 24px); overflow: auto;
+        background: #fff; border: 1px solid #101010; padding: 12px 14px; font-size: 13px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+      }
+      #panel h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
+      #panel fieldset { border: 0; border-top: 1px solid #e4e2da; margin: 10px 0 0; padding: 8px 0 0; }
+      #panel legend { padding: 0; font-weight: 600; }
+      #panel label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+      #panel input[type='range'] { flex: 1; }
+      #panel output { width: 40px; text-align: right; font-family: ui-monospace, monospace; }
+      #panel button { font: inherit; padding: 4px 8px; margin: 2px 2px 2px 0; }
+      #panel textarea { width: 100%; height: 90px; font: 11px ui-monospace, monospace; }
+      #readout { font: 12px ui-monospace, monospace; white-space: pre; background: #f4f2ec; padding: 8px; margin-top: 6px; }
+      #shots img { display: block; max-width: 100%; margin-top: 8px; border: 1px solid #d8d6ce; }
+      #panel.min > :not(h3) { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 data-edit-id="hero-title">Brush lab</h1>
+      <p data-edit-id="hero-lead">
+        Draw anywhere on this page. Scroll with the wheel or trackpad, or with two fingers on a touch screen. Once a pen touches the screen,
+        fingers only scroll. Tune the feel on the right, then copy the presets into <code>packages/bar/src/ink/brush.js</code>.
+      </p>
+      <p><a class="cta" href="#services" data-edit-id="hero-cta">Book a session</a></p>
+      <div class="photo" data-edit-id="hero-photo">A photo</div>
+      <h2 id="services" data-edit-id="services-title">Services</h2>
+      <div class="grid" data-edit-id="services-list">
+        <div class="card" data-edit-id="service-1"><strong>Planning</strong><p>Weeks of quiet preparation.</p></div>
+        <div class="card" data-edit-id="service-2"><strong>On the day</strong><p>Everything in its place.</p></div>
+        <div class="card" data-edit-id="service-3"><strong>After</strong><p>The thank-you notes, done.</p></div>
+      </div>
+      <h2 data-edit-id="about-title">About</h2>
+      <p data-edit-id="about-body">A long page, so marks can be made far apart. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+      <div class="photo" data-edit-id="about-photo">Another photo</div>
+      <h2 data-edit-id="contact-title">Contact</h2>
+      <p data-edit-id="contact-body">Write, call, or come by. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+      <div style="height: 1400px"></div>
+      <p data-edit-id="footer">The end of the page.</p>
+    </main>
+
+    <aside id="panel">
+      <h3><button id="min" title="Fold the panel">–</button> Brush lab</h3>
+      <label><input type="checkbox" id="on" checked /> Drawing on (off: the page takes input)</label>
+      <fieldset>
+        <legend>Tool</legend>
+        <label><input type="radio" name="tool" value="pen" checked /> Pen</label>
+        <label><input type="radio" name="tool" value="highlighter" /> Highlighter</label>
+        <label><input type="radio" name="tool" value="eraser" /> Eraser</label>
+        <label>Ink <select id="color"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select>
+          Size <select id="size"><option value="0">S</option><option value="1" selected>M</option><option value="2">L</option></select></label>
+      </fieldset>
+      <fieldset id="feel">
+        <legend>Feel (<span id="feel-tool">pen</span>)</legend>
+        <label>thinning <input type="range" id="thinning" min="-1" max="1" step="0.05" /> <output></output></label>
+        <label>smoothing <input type="range" id="smoothing" min="0" max="1" step="0.05" /> <output></output></label>
+        <label>streamline <input type="range" id="streamline" min="0" max="1" step="0.05" /> <output></output></label>
+        <label><input type="checkbox" id="predict" checked /> Predicted tail (when raw updates are off or missing)</label>
+        <label><input type="checkbox" id="desync" checked /> Low-latency canvas (desynchronized)</label>
+        <label><input type="checkbox" id="raw" checked /> Raw pointer updates (pointerrawupdate)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Ink</legend>
+        <button id="undo">Undo</button><button id="redo">Redo</button><button id="clear">Clear</button>
+        <button id="rec">Record a stroke</button><button id="replay" disabled>Replay</button>
+      </fieldset>
+      <fieldset>
+        <legend>Numbers</legend>
+        <div id="readout"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Presets</legend>
+        <button id="copy">Copy presets</button>
+        <textarea id="presets" readonly></textarea>
+      </fieldset>
+      <fieldset>
+        <legend>What gets sent</legend>
+        <button id="capture">Capture the sketch</button> <label><input type="checkbox" id="outline-only" /> outline fallback</label>
+        <div id="shots"></div>
+      </fieldset>
+    </aside>
+    <script type="module" src="./lab.js"></script>
+  </body>
+</html>

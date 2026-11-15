@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describeCommand, friendlyFile, parseJson, promptText, schemaPath } from './prompts.mjs';
 import { run } from './run.mjs';
 
@@ -43,13 +44,24 @@ export function createCodex(project, daemon) {
     return { sessionId, output, ok: res.code === 0 && !failure && Boolean(output), error };
   }
 
-  /** Voice notes -> checklist. Read-only sandbox, schema-enforced, nothing kept. */
+  /**
+   * Voice notes -> checklist. Read-only sandbox, schema-enforced, nothing
+   * kept. Sketch pictures are attached to the prompt (-i), in the order their
+   * marks appear; a local model gets none and is told so.
+   */
   async function summarize(input, plan) {
+    const marks = input.notes.flatMap((n) => n.sketch?.marks ?? []);
+    const images = plan.local ? [] : marks.map((m) => m.path).filter((p) => existsSync(p));
+    if (marks.length && !images.length) input = { ...input, sketch_images_unavailable: true };
+    const attached = images.length
+      ? `The sketch pictures are attached to this message, in this order: ${marks.map((m) => m.image).join(', ')}. Look at each one. Don't run commands or read files.`
+      : "Everything you need is in the JSON below. Don't run commands or read files.";
     const res = await exec(
-      ['--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--output-schema', schemaPath('summary'),
+      [...images.flatMap((p) => ['-i', p]),
+        '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--output-schema', schemaPath('summary'),
         ...provider(plan), ...daemon.codexArgs, ...modelArgs(plan)],
       {
-        input: `${promptText(project, 'summarizer')}\n\nEverything you need is in the JSON below. Don't run commands or read files.\n\n${JSON.stringify(input, null, 2)}`,
+        input: `${promptText(project, 'summarizer')}\n\n${attached}\n\n${JSON.stringify(input, null, 2)}`,
         cwd: project.data,
         timeoutMs: 5 * 60_000,
       },

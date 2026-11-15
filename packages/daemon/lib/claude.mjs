@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { ADD_IMAGE, friendlyFile, parseJson, promptText, schema } from './prompts.mjs';
 import { run } from './run.mjs';
 
@@ -34,21 +35,51 @@ export function createClaude(project, daemon) {
 
   return { summarize, implement };
 
-  /** Voice notes -> checklist (LIVE-EDITS.md §4.1). No tools, schema-enforced. */
+  /**
+   * Voice notes -> checklist (LIVE-EDITS.md §4.1), schema-enforced. With no
+   * sketches it has no tools at all. With sketches it gets Read, confined
+   * (--restricted) to a folder holding copies of that request's sketch
+   * pictures and nothing else. A local model may not see images, so it gets
+   * no tools and is told the pictures are unavailable.
+   */
   async function summarize(input, plan) {
-    const res = await run(
-      daemon.claude,
-      [
-        '-p',
-        ...modelArgs(plan),
-        '--output-format', 'json',
-        '--tools', '',
-        '--max-budget-usd', '0.5',
-        '--json-schema', schema('summary'),
-        '--append-system-prompt-file', prompt('summarizer'),
-      ],
-      { input: JSON.stringify(input, null, 2), cwd: project.data, timeoutMs: 5 * 60_000, env: localEnv(plan) },
-    );
+    const marks = input.notes.flatMap((n) => n.sketch?.marks ?? []);
+    let cwd = project.data;
+    let tools = ['--tools', ''];
+    let budget = '0.5';
+    let runDir = null;
+    if (marks.length && plan.local) {
+      input = { ...input, sketch_images_unavailable: true };
+    } else if (marks.length) {
+      runDir = join(project.paths.tmp, 'summarize', randomUUID());
+      mkdirSync(runDir, { recursive: true });
+      for (const m of marks) {
+        const copy = join(runDir, basename(m.image));
+        if (existsSync(m.path)) copyFileSync(m.path, copy);
+        m.path = copy;
+      }
+      cwd = runDir;
+      tools = ['--tools', 'Read', '--allowedTools', 'Read', '--restricted'];
+      budget = '1.0';
+    }
+    let res;
+    try {
+      res = await run(
+        daemon.claude,
+        [
+          '-p',
+          ...modelArgs(plan),
+          '--output-format', 'json',
+          ...tools,
+          '--max-budget-usd', budget,
+          '--json-schema', schema('summary'),
+          '--append-system-prompt-file', prompt('summarizer'),
+        ],
+        { input: JSON.stringify(input, null, 2), cwd, timeoutMs: 5 * 60_000, env: localEnv(plan) },
+      );
+    } finally {
+      if (runDir) rmSync(runDir, { recursive: true, force: true });
+    }
     const out = parseJson(res.stdout);
     if (res.code !== 0 || !out || out.is_error || !out.structured_output) {
       throw new Error(`summarizer failed: ${out?.result || res.stderr || res.stdout}`.slice(0, 2000));

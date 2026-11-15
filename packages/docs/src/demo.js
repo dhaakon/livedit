@@ -59,9 +59,13 @@ export function createDemoDaemon() {
     ['GET', /^state$/, () => structuredClone(state)],
     ['POST', /^notes$/, (_, { form }) => {
       const pointed = form?.get('pointed');
+      // A sketch's pictures stay in this tab, as blob: URLs.
+      const sketch = form?.get('sketch') ? JSON.parse(form.get('sketch')) : null;
+      const images = new Map((form?.getAll('sketch_images') ?? []).map((f) => [f.name, URL.createObjectURL(f)]));
       state.notes.push({
         id: nextNote, created_at: days(0), route: form?.get('route') ?? '/', status: 'ready',
-        said: form?.get('typed') || form?.get('caption') || '(a voice note — the real daemon transcribes it with whisper)',
+        said: form?.get('typed') || form?.get('caption') || (sketch && !form?.get('audio') ? '' : '(a voice note — the real daemon transcribes it with whisper)'),
+        sketch: sketch && { marks: sketch.marks.map((m) => ({ image: images.get(m.image), touches: m.touches.map((t) => t.text || t.edit_id || t.tag).slice(0, 3) })) },
         audio: null,
         pointed: pointed ? (({ edit_id, text }) => ({ edit_id: edit_id ?? 'element', text: text?.slice(0, 80) }))(JSON.parse(pointed)) : null,
         attachments: (form?.getAll('attachments') ?? []).map((f) => f.name).filter((n) => n !== 'pointed-element.png'),
@@ -77,7 +81,12 @@ export function createDemoDaemon() {
       later(() => {
         r.status = 'awaiting_review';
         r.summary = {
-          items: notes.map((n) => ({ include: true, owner_summary: n.said, route: n.route })),
+          items: notes.map((n) => ({
+            include: true,
+            owner_summary: n.said || `Change what the sketch shows${n.sketch?.marks[0]?.touches[0] ? ` around “${n.sketch.marks[0].touches[0].slice(0, 40)}”` : ''}`,
+            route: n.route,
+            sketches: n.sketch?.marks.map((m) => m.image) ?? [],
+          })),
           questions: [{ item: 0, ask: 'Should the change apply to the phone layout too?', options: ['Yes, everywhere', 'Only on larger screens'], answer: '' }],
         };
       });

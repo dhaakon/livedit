@@ -4,6 +4,9 @@ import { CssMotionConfig, cssMotion, useMotionValue } from '@dhaakon/motion/reac
 import { api, ApiError, currentView, setToken, subscribe, view } from './api.js';
 import { canRecord, startRecording } from './recorder.js';
 import { pickElement } from './picker.js';
+import { createInkSurface } from './ink/surface.js';
+import { captureSketch } from './ink/capture.js';
+import { DrawToolbar } from './ink/DrawToolbar.jsx';
 import { LevelDot, motionTokens, POP, Presence, SLIDE_UP } from './motion.jsx';
 import {
   ArrowRightIcon,
@@ -11,6 +14,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
+  DrawIcon,
   PencilIcon,
   PhotoIcon,
   TargetIcon,
@@ -43,6 +47,13 @@ function Bar({ host }) {
   const [pointed, setPointed] = useState(null); // { info, screenshot }
   const [files, setFiles] = useState([]);
   const [followupFor, setFollowupFor] = useState(null);
+  // Draw mode. The surface (ink/surface.js) is made on first use and keeps
+  // the sketch until it is saved with a note or cleared; React only hears
+  // about finished strokes, never the drawing itself.
+  const ink = useRef(null);
+  const [draw, setDraw] = useState(false);
+  const [sketch, setSketch] = useState({ count: 0, canUndo: false, canRedo: false });
+  const [brush, setBrushState] = useState({ tool: 'pen', color: 0, size: 1 });
   // Collapsed to a small tab by default, so the site can be looked at as
   // visitors see it; remembered per browser.
   const [hidden, setHiddenState] = useState(() => {
@@ -66,6 +77,9 @@ function Bar({ host }) {
   const hiddenAt = useRef(0);
   const hide = () => {
     hiddenAt.current = Date.now();
+    stopDrawing(false);
+    // On a phone a message spans the bottom of the screen, right where the tab appears.
+    hush();
     setPanel(null);
     setTucked(true);
     setHidden(true);
@@ -80,6 +94,14 @@ function Bar({ host }) {
   const [saving, setSaving] = useState(false);
   const fileInput = useRef(null);
   const viewing = currentView();
+  const collapsed = hidden && !rec && (tucked || (!followupFor && viewing === 'live'));
+
+  // The sketch is only on screen while the bar is: tucked away, the page
+  // looks the way visitors see it.
+  useEffect(() => {
+    ink.current?.setVisible(!collapsed);
+  }, [collapsed]);
+  useEffect(() => () => ink.current?.destroy(), []);
 
   // One message at a time: a new one replaces whatever is still showing.
   const { toast, dismiss } = useToast();
@@ -148,7 +170,20 @@ function Bar({ host }) {
   // ------------------------------------------------------------ notes
 
   async function saveNote({ blob, type, caption, typed }) {
+    setSaving(true);
     const form = new FormData();
+    const surface = ink.current;
+    const sketched = surface?.count > 0;
+    if (sketched) {
+      try {
+        const { sketch: data, images } = await captureSketch(surface.strokes, { host });
+        form.append('sketch', JSON.stringify(data));
+        for (const [image, name] of images) form.append('sketch_images', image, name);
+      } catch (err) {
+        setSaving(false);
+        return fail(new Error(`I couldn't save the sketch (${err.message}). Try again?`));
+      }
+    }
     form.append('route', location.pathname);
     if (caption) form.append('caption', caption);
     if (typed) form.append('typed', typed);
@@ -156,18 +191,21 @@ function Bar({ host }) {
     if (blob) form.append('audio', blob, type.includes('mp4') ? 'note.mp4' : 'note.webm');
     for (const f of files) form.append('attachments', f, f.name);
     if (pointed?.screenshot) form.append('attachments', pointed.screenshot, 'pointed-element.png');
-    setSaving(true);
     try {
       const { id } = await api('notes', { method: 'POST', form });
       setPointed(null);
       setFiles([]);
+      if (sketched) {
+        surface.reset();
+        stopDrawing(false);
+      }
       if (followupFor) {
         await api(`requests/${followupFor}/followup`, { method: 'POST', body: { noteIds: [id] } });
         setFollowupFor(null);
         setPanel('changes');
         say('Claude is adjusting the change.', 'success');
       } else {
-        say('Note saved. Add more, or tap Done.', 'success');
+        say(sketched ? 'Sketch saved. Add more, or tap Done.' : 'Note saved. Add more, or tap Done.', 'success');
       }
       await refresh();
     } catch (err) {
@@ -210,6 +248,67 @@ function Bar({ host }) {
     } else hush();
   }
 
+  // ------------------------------------------------------------ drawing
+
+  function surfaceFor() {
+    if (!ink.current) {
+      ink.current = createInkSurface({ root: host.shadowRoot, host, onChange: setSketch });
+      ink.current.setTool(brush.tool);
+      ink.current.setColor(brush.color);
+      ink.current.setSize(brush.size);
+    }
+    return ink.current;
+  }
+
+  function startDrawing() {
+    setPanel(null);
+    const surface = surfaceFor();
+    surface.setVisible(true);
+    surface.setActive(true);
+    setDraw(true);
+    const touch = matchMedia('(pointer: coarse)').matches;
+    say(touch ? 'Draw on the page. Scroll with two fingers.' : 'Draw on the page. Scroll as usual.', 'accent');
+  }
+
+  function stopDrawing(announce = true) {
+    if (!ink.current?.active) return;
+    ink.current.setActive(false);
+    setDraw(false);
+    if (announce && ink.current.count) say('Your sketch goes with your next note.', 'accent');
+    else hush();
+  }
+
+  // Small, medium or large carries over between tools; each tool has its own sizes.
+  const brushNow = useRef(brush);
+  const setBrush = (change) => {
+    const next = { ...brushNow.current, ...change };
+    brushNow.current = next;
+    const surface = surfaceFor();
+    surface.setTool(next.tool);
+    surface.setColor(next.color);
+    surface.setSize(next.size);
+    setBrushState(next);
+  };
+
+  // Keys while drawing: Esc stops, Ctrl/Cmd+Z undoes, P/H/E pick a tool.
+  useEffect(() => {
+    if (!draw) return undefined;
+    const onKey = (e) => {
+      const typing = e.composedPath().some((n) => n instanceof HTMLElement && (n.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)));
+      if (typing) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (e.key === 'Escape' && !panel && !recorder.current) stopDrawing();
+      else if (mod && key === 'z') ink.current[e.shiftKey ? 'redo' : 'undo']();
+      else if (mod && key === 'y') ink.current.redo();
+      else if (!mod && !e.altKey && { p: 'pen', h: 'highlighter', e: 'eraser' }[key]) setBrush({ tool: { p: 'pen', h: 'highlighter', e: 'eraser' }[key] });
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [draw, panel]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function done() {
     const id = await call(() => api('requests', { method: 'POST', body: {} }).then((r) => r.id));
     if (id) setPanel('changes');
@@ -238,7 +337,7 @@ function Bar({ host }) {
   // Open by default while recording, replying, or looking at a preview/older
   // version — that banner is context she shouldn't lose. If she hides the bar
   // anyway, the tab carries the context instead.
-  if (hidden && !rec && (tucked || (!followupFor && viewing === 'live'))) {
+  if (collapsed) {
     const previewing = /^req-(\d+)$/.exec(viewing);
     return (
       <cssMotion.button
@@ -300,6 +399,7 @@ function Bar({ host }) {
               followup={followupFor}
               saving={saving}
               files={files}
+              sketched={sketch.count > 0}
               onAddPhoto={() => fileInput.current.click()}
               onRecordInstead={() => {
                 setPanel(null);
@@ -340,6 +440,26 @@ function Bar({ host }) {
           </div>
         )}
 
+        {draw && rec && <div className="le-caption le-caption--draw" aria-live="polite">{rec.caption || 'Listening… say what you’re drawing.'}</div>}
+
+        {draw ? (
+          <DrawToolbar
+            brush={brush}
+            ink={sketch}
+            rec={rec}
+            level={level}
+            saving={saving}
+            canRecord={canRecord()}
+            onBrush={setBrush}
+            onUndo={() => ink.current.undo()}
+            onRedo={() => ink.current.redo()}
+            onClear={() => ink.current.clear()}
+            onRecord={toggleRecord}
+            onType={() => toggle('type')}
+            onSave={() => saveNote({})}
+            onClose={() => stopDrawing()}
+          />
+        ) : (
         <div className="le-row">
           <div className="le-group">
             <Button
@@ -362,6 +482,9 @@ function Bar({ host }) {
                 </Button>
                 <Button variant="outline" aria-pressed={files.length > 0} onClick={() => fileInput.current.click()} disabled={saving} aria-label="Add a photo" iconStart={<PhotoIcon />}>
                   <span className="le-label">Photo</span>
+                </Button>
+                <Button variant="outline" aria-pressed={sketch.count > 0} onClick={startDrawing} disabled={saving} aria-label="Draw on the page" iconStart={<DrawIcon />}>
+                  <span className="le-label">Draw</span>
                 </Button>
               </ButtonGroup>
             )}
@@ -395,6 +518,15 @@ function Bar({ host }) {
                     {pointed.info.text ? `“${pointed.info.text.slice(0, 28)}${pointed.info.text.length > 28 ? '…' : ''}”` : pointed.info.tag}
                   </span>
                   <button aria-label="Remove what you pointed at" onClick={() => setPointed(null)}><CloseIcon /></button>
+                </span>
+              )}
+              {sketch.count > 0 && (
+                <span className="le-chip">
+                  <DrawIcon />
+                  <button className="le-chip__text le-chip__open" onClick={startDrawing} aria-label="Keep drawing">
+                    Sketch · {sketch.count} line{sketch.count > 1 ? 's' : ''}
+                  </button>
+                  <button aria-label="Throw the sketch away" onClick={() => ink.current?.reset()}><CloseIcon /></button>
                 </span>
               )}
               {files.map((f, i) => (
@@ -454,6 +586,7 @@ function Bar({ host }) {
             </Button>
           </div>
         </div>
+        )}
       </cssMotion.div>
     </>
   );

@@ -8,7 +8,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["title", "owner_summary", "route", "targets", "kind", "attachments", "confidence", "source_quote"],
+        "required": ["title", "owner_summary", "route", "targets", "kind", "attachments", "sketches", "confidence", "source_quote"],
         "properties": {
           "title": { "type": "string", "description": "Short dev-facing title, used as the commit subject, e.g. 'Services: softer script style for Planning heading'" },
           "owner_summary": { "type": "string", "description": "One plain-English sentence the owner will read and approve. No jargon." },
@@ -27,6 +27,7 @@
           },
           "kind": { "type": "string", "enum": ["copy", "image", "style", "layout", "new-section", "new-page", "other"] },
           "attachments": { "type": "array", "items": { "type": "string" }, "description": "Attachment file names this item uses" },
+          "sketches": { "type": "array", "items": { "type": "string" }, "description": "Sketch image names (a mark's `image`) this item comes from, or empty" },
           "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
           "source_quote": { "type": "string", "description": "The owner's own words this item comes from" }
         }

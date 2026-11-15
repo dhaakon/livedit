@@ -192,7 +192,7 @@ export function App() {
           subtitle="The person asking never sees a diff, a branch or a build log."
         />
         <div className="docs-steps">
-          <ProcessStep index="01" title="Say it" summary="Record or type what you'd like changed. Point at the element you mean; attach a photo if it helps." output="A note, transcribed by whisper" />
+          <ProcessStep index="01" title="Say it" summary="Record or type what you'd like changed. Point at the element you mean, draw on the page, or attach a photo if it helps." output="A note, transcribed by whisper" />
           <ProcessStep index="02" title="Check the list" summary="The summarizer turns your notes into a checklist you can edit, untick, or answer questions about." output="An agreed list of changes" />
           <ProcessStep index="03" title="The agent builds" summary="The implementer works in its own git worktree and reports back item by item, asking when it is unsure." output="A commit with an audit trail" />
           <ProcessStep index="04" title="Preview" summary="Look at the change on the real pages and flip between before and after. Not quite? Reply with a note or a photo." output="A preview only you can see" />

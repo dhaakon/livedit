@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { now, compareVersions, bumpVersion, parseRow } from './store.mjs';
 import { git, run } from './run.mjs';
 import { ADD_IMAGE } from './prompts.mjs';
+import { sketchForPrompt } from './sketch.mjs';
 
 const pad = (id) => String(id).padStart(4, '0');
 
@@ -84,6 +85,7 @@ export function createWorkflow(project, { store, events, agent, releases }) {
       page: note.route,
       pointed_at: note.pointed ?? undefined,
       attachments: note.attachments.map((a) => ({ name: a.name, path: a.path })),
+      sketch: sketchForPrompt(note.sketch),
     };
   }
 
@@ -129,7 +131,7 @@ export function createWorkflow(project, { store, events, agent, releases }) {
   }
 
   function fallbackSummary(notes) {
-    const text = notes.map(said).filter(Boolean).join(' / ');
+    const text = notes.map(said).filter(Boolean).join(' / ') || (notes.some((n) => n.sketch) ? 'Change what the sketch shows.' : '');
     return {
       items: [{
         title: 'Owner request (unsummarized)',
@@ -138,6 +140,7 @@ export function createWorkflow(project, { store, events, agent, releases }) {
         targets: [],
         kind: 'other',
         attachments: notes.flatMap((n) => n.attachments.map((a) => a.name)),
+        sketches: notes.flatMap((n) => n.sketch?.marks.map((m) => m.image) ?? []),
         confidence: 'low',
         source_quote: text,
       }],
@@ -222,6 +225,7 @@ export function createWorkflow(project, { store, events, agent, releases }) {
     return [
       `Implement ${project.name} live-edit request #${pad(req.id)} for ${project.ownerName}.`,
       `Photos she attached are under ${paths.uploads}.`,
+      `Sketches drawn on the page are pictures in the same folder: open every one an item lists in \`sketches\` before changing anything for it.`,
       '',
       '```json',
       JSON.stringify(
@@ -238,6 +242,7 @@ export function createWorkflow(project, { store, events, agent, releases }) {
             targets: item.targets,
             kind: item.kind,
             attachments: item.attachments,
+            sketches: item.sketches ?? [],
           })),
           answers: [
             ...(req.summary.answered ?? []),
@@ -259,6 +264,7 @@ export function createWorkflow(project, { store, events, agent, releases }) {
       `> ${text.replace(/\n/g, '\n> ')}`,
       '',
       notes.length ? `Context from her notes:\n\`\`\`json\n${JSON.stringify(notes.map(noteForPrompt), null, 2)}\n\`\`\`` : '',
+      notes.some((n) => n.sketch) ? 'Sketches in those notes are pictures: open each `path` before changing anything.' : '',
       'Adjust the change accordingly (same commit format), run the build, and give the full report again for every item.',
       '',
       // Resumed sessions lean on their own history; restate the ground rules
@@ -420,8 +426,9 @@ export function createWorkflow(project, { store, events, agent, releases }) {
         await waitForTranscripts(noteIds);
         const notes = noteIds.map((n) => parseRow('notes', db.prepare('SELECT * FROM notes WHERE id = ?').get(n))).filter(Boolean);
         const combined = [text, ...notes.map(said)].filter(Boolean).join('\n');
+        const fallback = notes.some((n) => n.sketch) ? 'See the sketch in the notes below: open its pictures.' : 'Please try again.';
         if (!mustGet(id).session_id) return await implementJob(id);
-        await implementJob(id, { followup: { text: combined || 'Please try again.', notes } });
+        await implementJob(id, { followup: { text: combined || fallback, notes } });
       } catch (err) {
         fail(id, err.message);
       }

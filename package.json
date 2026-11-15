@@ -48,7 +48,8 @@
     "dev:docs": "npm run dev -w @live-edits/docs",
     "build:example": "npm run build -w @live-edits/example",
     "dev:example": "npm run dev -w @live-edits/example",
-    "render:film": "npm run render:film -w @live-edits/example"
+    "render:film": "npm run render:film -w @live-edits/example",
+    "dev:ink": "npm run dev:ink -w @live-edits/bar"
   },
   "engines": {
     "node": ">=22.13"

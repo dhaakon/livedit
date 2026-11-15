@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS notes (
   live_caption  TEXT,
   typed_text    TEXT,
   pointed       TEXT,                     -- JSON
-  attachments   TEXT NOT NULL DEFAULT '[]' -- JSON [{name, path}]
+  attachments   TEXT NOT NULL DEFAULT '[]', -- JSON [{name, path}]
+  sketch        TEXT                      -- JSON (lib/sketch.mjs), or null
 );
 CREATE TABLE IF NOT EXISTS requests (
   id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,7 +57,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 
 export const now = () => new Date().toISOString();
 
-const JSON_COLS = { notes: ['pointed', 'attachments'], requests: ['summary', 'report'], versions: ['lines'] };
+const JSON_COLS = { notes: ['pointed', 'attachments', 'sketch'], requests: ['summary', 'report'], versions: ['lines'] };
 
 export function parseRow(table, row) {
   if (!row) return row;
@@ -72,6 +73,10 @@ export function openStore(dbPath) {
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  // Columns added since a database was first made. CREATE TABLE IF NOT EXISTS
+  // leaves existing tables alone, so add them here.
+  const has = (table, column) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  if (!has('notes', 'sketch')) db.exec('ALTER TABLE notes ADD COLUMN sketch TEXT');
 
   const getSetting = (key) => db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
   const setSetting = (key, value) =>

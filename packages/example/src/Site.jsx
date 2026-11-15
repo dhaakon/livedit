@@ -28,7 +28,7 @@ const STAGES = [
     value: 'note',
     label: 'The note',
     title: 'You talk. It takes the note.',
-    body: 'Record or type while you look at the page. Point at the thing you mean and the bar captures the element and a screenshot of it. Attach a photo if words won’t do. A note is what you said, what you pointed at, and the page you were on.',
+    body: 'Record or type while you look at the page. Point at the thing you mean and the bar captures the element and a screenshot of it. Draw on the page like marking up paper: circle it, cross it out, arrow it somewhere else. Attach a photo if words won’t do. A note is what you said, what you pointed at or drew, and the page you were on.',
     file: 'POST /p/<project>/api/notes',
     language: 'http',
     code: `route        /services

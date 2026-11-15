@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Input, Radio, RadioGroup, Spinner, Textarea } from '@dhaakon/ui';
 import { ProgressSteps } from '@dhaakon/ui/app';
-import { api, BASE, view } from './api.js';
+import { api, BASE, sketchUrl, view } from './api.js';
 import { canRecord } from './recorder.js';
 import { StaggerItem } from './motion.jsx';
-import { ArrowRightIcon, CheckIcon, PhotoIcon, TargetIcon } from './icons.jsx';
+import { ArrowRightIcon, CheckIcon, DrawIcon, PhotoIcon, TargetIcon } from './icons.jsx';
 import { ACTIVE, STATUS_TEXT, STATUS_TONE, STEP_OF, STEPS } from './status.js';
 
 const fmtDate = (iso) =>
@@ -12,6 +12,19 @@ const fmtDate = (iso) =>
 const fmtShort = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 const Empty = ({ children }) => <p className="le-empty">{children}</p>;
+
+/** Thumbnails of sketch images; each opens full size in a new tab. */
+function Sketches({ images, label, small = false }) {
+  return (
+    <div className={small ? 'le-sketches le-sketches--small' : 'le-sketches'} role="group" aria-label={label}>
+      {images.map((src, i) => (
+        <a key={src} href={sketchUrl(src)} target="_blank" rel="noreferrer">
+          <img src={sketchUrl(src)} alt={`${label}, part ${i + 1}`} loading="lazy" />
+        </a>
+      ))}
+    </div>
+  );
+}
 
 function OlderNote({ live, latest, versions }) {
   if (live === latest) return null;
@@ -37,7 +50,9 @@ export function NotesPanel({ notes, call, onDone, onOlder, live, latest, version
               <span>On <span className="dhk-mono">{n.route}</span></span>
               {n.pointed?.edit_id && <Badge><TargetIcon /> {n.pointed.text || n.pointed.edit_id}</Badge>}
               {n.attachments.map((a) => <Badge key={a}><PhotoIcon /> {a}</Badge>)}
+              {n.sketch && <Badge><DrawIcon /> Sketch</Badge>}
             </div>
+            {n.sketch && <Sketches images={n.sketch.marks.map((m) => m.image)} label="Your sketch" />}
             <p className="le-said">
               {n.status === 'transcribing' ? <span className="le-muted le-inline"><Spinner size="sm" label={null} /> Writing down what you said…</span>
                 : n.status === 'failed' ? <span className="le-muted">Couldn't hear that one — try again?</span>
@@ -62,10 +77,11 @@ export function NotesPanel({ notes, call, onDone, onOlder, live, latest, version
   );
 }
 
-export function TypePanel({ followup, saving, files, onAddPhoto, onSave, onCancel, onRecordInstead }) {
+export function TypePanel({ followup, saving, files, sketched, onAddPhoto, onSave, onCancel, onRecordInstead }) {
   const [text, setText] = useState('');
+  const ready = Boolean(text.trim()) || sketched;
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) onSave(text.trim()).then(() => setText('')); }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (ready) onSave(text.trim()).then(() => setText('')); }}>
       <Textarea
         rows={4}
         autoFocus
@@ -77,8 +93,9 @@ export function TypePanel({ followup, saving, files, onAddPhoto, onSave, onCance
       {files.length > 0 && (
         <p className="le-muted le-small le-inline"><PhotoIcon /> {files.map((f) => f.name).join(', ')} will go with this.</p>
       )}
+      {sketched && <p className="le-muted le-small le-inline"><DrawIcon /> Your sketch goes with this.</p>}
       <div className="le-actions">
-        <Button type="submit" variant="primary" disabled={saving || !text.trim()}>{followup ? 'Send to Claude' : 'Save note'}</Button>
+        <Button type="submit" variant="primary" disabled={saving || !ready}>{followup ? 'Send to Claude' : 'Save note'}</Button>
         <Button variant="outline" onClick={onAddPhoto} iconStart={<PhotoIcon />}>{files.length ? 'Add another' : 'Add photo'}</Button>
         {canRecord() && <Button variant="outline" onClick={onRecordInstead} iconStart={<span className="le-dot" aria-hidden="true" />}>Record instead</Button>}
         <Button variant="link" onClick={onCancel}>Cancel</Button>
@@ -154,13 +171,16 @@ function RequestBody({ r, data, call, viewing, onNotQuite }) {
           {summary.items.map((item, i) => (
             <li key={i}>
               <Checkbox isSelected={items[i]?.include ?? true} onChange={(include) => patch(i, { include })} aria-label={`Include change ${i + 1}`} />
-              <Textarea
-                className="le-inline-area"
-                aria-label={`Change ${i + 1}`}
-                rows={Math.min(6, Math.ceil((items[i]?.owner_summary ?? '').length / 52) + 1)}
-                value={items[i]?.owner_summary ?? ''}
-                onChange={(e) => patch(i, { owner_summary: e.target.value })}
-              />
+              <div>
+                <Textarea
+                  className="le-inline-area"
+                  aria-label={`Change ${i + 1}`}
+                  rows={Math.min(6, Math.ceil((items[i]?.owner_summary ?? '').length / 52) + 1)}
+                  value={items[i]?.owner_summary ?? ''}
+                  onChange={(e) => patch(i, { owner_summary: e.target.value })}
+                />
+                {item.sketches?.length > 0 && <Sketches images={item.sketches} label={`From your sketch, for change ${i + 1}`} small />}
+              </div>
             </li>
           ))}
         </ol>

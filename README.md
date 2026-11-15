@@ -1,7 +1,8 @@
 # livedit
 
 Voice-to-change editing for websites. Someone browsing a site records or types
-what they'd like changed, points at the thing they mean, reviews a plain-English
+what they'd like changed, points at the thing they mean or sketches it straight
+onto the page (circles, arrows, crossings-out), reviews a plain-English
 checklist, and a few minutes later sees the change on a preview. Every change
 is made by an agent you choose (`claude -p`, `codex exec` or a model on your
 own machine, see [Models](#models)) in its own git worktree, committed with an
@@ -43,10 +44,22 @@ dependencies only: the bar still ships as one script.
   `MotionValue`, with no re-render per audio frame. The docs' walkthrough is
   a looping 24fps `<Transport>`. Reduced-motion is honoured throughout.
 - **Theme.** Light by default; a host can ask for `theme: 'dark'` or `'auto'`.
+- **Draw mode.** The Draw tool turns the page into paper: pen, highlighter,
+  stroke eraser, three inks, three sizes, undo and redo. Ink is in page
+  coordinates, so it scrolls with the content. Fingers draw and two fingers
+  scroll; once a stylus touches the screen, fingers only scroll. Input comes
+  from `@dhaakon/motion`'s pointer session (coalesced, predicted and raw
+  pointer samples), strokes are shaped by `perfect-freehand`, the stroke in
+  progress is painted on a low-latency canvas and finished strokes are SVG
+  paths. On save, each marked area becomes a picture of the page with the ink
+  on top, plus the elements the ink crosses or circles; the summarizer and
+  implementer open those pictures (the summarizer's `Read` is confined to a
+  folder holding only them). Code: `packages/bar/src/ink/`.
 
 ```sh
 npm run dev:docs     # the docs and the bar demo, with hot reload, on :5176
 npm run dev:example  # the example site, on :5177
+npm run dev:ink      # the brush lab: tune the pen's feel, see latency numbers, on :5178
 ```
 
 ## Install

@@ -8,11 +8,12 @@
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
 import { createReadStream, existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { BAR_DIST, DOCS_DIST, EXAMPLE_DIST, loadConfig } from './lib/config.mjs';
 import { now, parseRow } from './lib/store.mjs';
 import { transcribe } from './lib/transcribe.mjs';
+import { cleanSketch, SKETCH_FILE, SKETCH_UPLOAD } from './lib/sketch.mjs';
 import { openProject } from './lib/project.mjs';
 import { httpError } from './lib/workflow.mjs';
 
@@ -115,6 +116,15 @@ async function projectRoutes(app, { resolveProject }) {
     return reply.type('image/png').send(createReadStream(file));
   });
 
+  // A sketch's pictures, for the bar's thumbnails. Under /api/ so the access
+  // code applies (an <img> sends it as ?token=).
+  app.get('/api/sketches/:file', (req, reply) => {
+    const name = basename(req.params.file);
+    const file = join(req.project.config.paths.uploads, name);
+    if (!SKETCH_FILE.test(name) || !existsSync(file)) return reply.code(404).send();
+    return reply.header('Cache-Control', 'private, max-age=86400').type('image/jpeg').send(createReadStream(file));
+  });
+
   app.get('/audio/:file', (req, reply) => {
     const file = join(req.project.config.paths.audio, basename(req.params.file));
     if (!existsSync(file)) return reply.code(404).send();
@@ -199,6 +209,9 @@ async function projectRoutes(app, { resolveProject }) {
       audio: n.audio_path ? `audio/${basename(n.audio_path)}` : null,
       pointed: n.pointed ? { edit_id: n.pointed.edit_id, text: n.pointed.text?.slice(0, 80) } : null,
       attachments: n.attachments.map((a) => a.name),
+      sketch: n.sketch
+        ? { marks: n.sketch.marks.map((m) => ({ image: `api/sketches/${m.image}`, touches: m.touches.map((t) => t.text || t.edit_id || t.tag).slice(0, 3) })) }
+        : null,
     };
   }
 
@@ -234,7 +247,8 @@ async function projectRoutes(app, { resolveProject }) {
     }
     const audio = files.find((f) => f.field === 'audio' && f.data.length > 0);
     const typed = (fields.typed ?? '').trim();
-    if (!audio && !typed && !files.some((f) => f.field === 'attachments')) throw httpError(400, 'That note was empty.');
+    const sketchFiles = files.filter((f) => f.field === 'sketch_images' && SKETCH_UPLOAD.test(f.name ?? '') && f.data.length > 0);
+    if (!audio && !typed && !files.some((f) => f.field === 'attachments') && !sketchFiles.length) throw httpError(400, 'That note was empty.');
 
     let pointed = null;
     try {
@@ -259,7 +273,25 @@ async function projectRoutes(app, { resolveProject }) {
       audioPath = join(cfg.paths.audio, `${id}${/mp4|aac|m4a/.test(audio.mime) ? '.mp4' : '.webm'}`);
       await writeFile(audioPath, audio.data);
     }
-    db.prepare('UPDATE notes SET attachments = ?, audio_path = ? WHERE id = ?').run(JSON.stringify(attachments), audioPath, id);
+    // A sketch: its pictures are stored beside the photos as <id>-sketch-<n>.jpg,
+    // but kept out of `attachments`, so no agent mistakes one for a photo to use.
+    let sketch = null;
+    if (sketchFiles.length && fields.sketch) {
+      const stored = new Map();
+      for (const f of sketchFiles) {
+        const name = `${id}-${f.name}`;
+        const path = join(cfg.paths.uploads, name);
+        await writeFile(path, f.data);
+        stored.set(f.name, { name, path });
+      }
+      sketch = cleanSketch(fields.sketch, stored);
+      if (!sketch) for (const { path } of stored.values()) await rm(path, { force: true });
+    }
+    if (!audio && !typed && !attachments.length && !sketch) {
+      db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+      throw httpError(400, 'That sketch could not be read. Try saving it again.');
+    }
+    db.prepare('UPDATE notes SET attachments = ?, audio_path = ?, sketch = ? WHERE id = ?').run(JSON.stringify(attachments), audioPath, sketch ? JSON.stringify(sketch) : null, id);
     events.changed();
 
     if (audioPath) {
