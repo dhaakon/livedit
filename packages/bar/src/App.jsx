@@ -54,7 +54,7 @@ export function App({ host }) {
       setData(await api('state'));
       setNeedToken(false);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) setNeedToken(true);
+      if (err instanceof ApiError && (err.status === 403 || err.status === 401)) setNeedToken(true);
       else say(err.message);
     }
   }, [say]);

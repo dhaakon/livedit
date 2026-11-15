@@ -60,7 +60,10 @@ async function projectRoutes(app, { resolveProject }) {
     // One token per project (LIVE-EDITS.md §6). The bar learns it from ?edit=<token>.
     const { token } = project.config;
     const given = req.headers['x-live-edits-token'] ?? new URL(req.url, 'http://x').searchParams.get('token');
-    if (token && given !== token) return reply.code(401).send({ error: 'Enter the access code to make changes.' });
+    // 403, not 401: a site behind HTTP basic auth (e.g. an ngrok tunnel) would
+    // otherwise see browsers treat our 401 as "your login was wrong", drop the
+    // saved login and prompt for it again on every page load.
+    if (token && given !== token) return reply.code(403).send({ error: 'Enter the access code to make changes.', code: 'access_code' });
     if (!project.ready) return reply.code(503).send({ error: 'This project has no published version yet.' });
     return undefined;
   });
