@@ -1,0 +1,11 @@
+/* The film's transport controls (Player.jsx). */
+.player { display: grid; gap: var(--dhk-space-3); padding: var(--dhk-space-3) var(--dhk-space-4) var(--dhk-space-4); border-top: 1px solid var(--dhk-text); }
+.player__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dhk-space-2) var(--dhk-space-3); }
+.player__act { margin-inline-start: var(--dhk-space-3); color: var(--dhk-accent-text); }
+.player__time { margin-inline-start: auto; font-size: var(--dhk-text-xs); color: var(--dhk-text-muted); font-variant-numeric: tabular-nums; }
+.player__scrub { position: relative; height: 2.75rem; cursor: ew-resize; touch-action: none; border-top: 3px solid var(--dhk-surface-inset); }
+.player__scrub:focus-visible { outline: 2px solid var(--dhk-focus); outline-offset: 4px; }
+.player__fill { position: absolute; left: 0; right: 0; top: -3px; height: 3px; background: var(--dhk-accent); transform-origin: left center; }
+.player__mark { position: absolute; top: 0; height: 0.5rem; border-inline-start: 1px solid var(--dhk-border-strong); padding: 0.55rem 0 0 0.35rem; }
+.player__mark .dhk-mono { font-size: var(--dhk-text-2xs); color: var(--dhk-text-subtle); white-space: nowrap; }
+.player__mark[data-on] .dhk-mono { color: var(--dhk-text); }

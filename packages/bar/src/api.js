@@ -15,11 +15,23 @@ function scriptBase() {
 
 export let BASE = scriptBase();
 let transportFetch = (...args) => fetch(...args);
+let customEvents = null;
+let customNavigate = null;
+let customView = null;
 
-/** Override how the bar reaches the daemon. `base` must end with "/". */
-export function configure({ base, fetch: customFetch } = {}) {
+/**
+ * Override how the bar reaches the daemon. `base` must end with "/".
+ * A host without a real daemon behind a URL (the docs demo, a browser
+ * extension) can also supply `events(onMessage) => stop` in place of the
+ * event stream, and `navigate(target, path)` / `viewing()` in place of the
+ * preview cookie and redirect.
+ */
+export function configure({ base, fetch: customFetch, events, navigate, viewing } = {}) {
   if (base) BASE = base.endsWith('/') ? base : `${base}/`;
   if (customFetch) transportFetch = customFetch;
+  if (events) customEvents = events;
+  if (navigate) customNavigate = navigate;
+  if (viewing) customView = viewing;
 }
 
 const TOKEN_KEY = 'live-edits-token';
@@ -69,6 +81,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
 }
 
 export function subscribe(onMessage) {
+  if (customEvents) return customEvents(onMessage);
   let source;
   let retry;
   const open = () => {
@@ -94,10 +107,12 @@ export function subscribe(onMessage) {
 
 /** Switch what this browser sees (live / a version / a request preview). */
 export function view(target, path = location.pathname) {
+  if (customNavigate) return customNavigate(target, path);
   location.href = `${BASE}view?target=${encodeURIComponent(target)}&path=${encodeURIComponent(path)}`;
 }
 
 export function currentView() {
+  if (customView) return customView();
   const m = /(?:^|;\s*)le_view=([^;]+)/.exec(document.cookie);
   return m ? decodeURIComponent(m[1]) : 'live';
 }

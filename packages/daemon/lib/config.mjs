@@ -15,12 +15,24 @@ import { parseEnv } from 'node:util';
 export const DAEMON_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The built edit bar (packages/bar/dist). */
 export const BAR_DIST = resolve(DAEMON_DIR, '..', 'bar', 'dist');
+/** The built documentation site (packages/docs/dist). */
+export const DOCS_DIST = resolve(DAEMON_DIR, '..', 'docs', 'dist');
+/** The built example site (packages/example/dist). */
+export const EXAMPLE_DIST = resolve(DAEMON_DIR, '..', 'example', 'dist');
 
 export const CONFIG_PATH = resolve(
   process.env.LIVE_EDITS_CONFIG ?? join(homedir(), '.config', 'live-edits', 'daemon.json'),
 );
 
 const LANDING_MODES = new Set(['release']); // 'patch' and 'commit' arrive with the extension (EDITOR-EXTENSION-PLAN.md §5.4)
+
+/** Who does the work: the `claude` CLI, the `codex` CLI, or a model on this machine. */
+const AGENTS = new Set(['claude', 'codex', 'local']);
+/** Used when the agent is `claude` and no model is named. Codex and local
+ * models have no default here: without one, the CLI's own default applies. */
+const CLAUDE_MODELS = { summarizer: 'claude-sonnet-5', implementer: 'claude-opus-5-5' };
+const LOCAL_VIA = new Set(['codex', 'claude']);
+const LOCAL_PROVIDERS = new Set(['ollama', 'lmstudio']);
 
 function readJson(path) {
   if (!existsSync(path)) {
@@ -43,6 +55,27 @@ function projectConfig(id, entry, daemon) {
 
   const landing = entry.landing ?? 'release';
   if (!LANDING_MODES.has(landing)) throw new Error(`project ${id}: landing "${landing}" is not supported yet`);
+
+  // How local models are reached: the daemon's `local` block, with this project's on top.
+  const local = { via: 'codex', provider: 'ollama', baseUrl: 'http://127.0.0.1:11434', authToken: 'ollama', ...daemon.local, ...entry.local };
+  if (!LOCAL_VIA.has(local.via)) throw new Error(`project ${id}: local.via "${local.via}" must be codex or claude`);
+  if (!LOCAL_PROVIDERS.has(local.provider)) throw new Error(`project ${id}: local.provider "${local.provider}" must be ollama or lmstudio`);
+
+  /** One role's agent and model. The most specific setting wins: the project's
+   * env file, then its registry entry, then the daemon's defaults. A model set
+   * for the whole daemon only carries over to a project on the same agent. */
+  const role = (name) => {
+    const NAME = name.toUpperCase();
+    const daemonAgent = daemon[`${name}Agent`] ?? daemon.agent;
+    const agent = env[`LIVE_EDITS_${NAME}_AGENT`] ?? env.LIVE_EDITS_AGENT ?? entry[`${name}Agent`] ?? entry.agent ?? daemonAgent;
+    if (!AGENTS.has(agent)) throw new Error(`project ${id}: ${name} agent "${agent}" must be claude, codex or local`);
+    const inherited = agent === daemonAgent ? daemon[`${name}Model`] : undefined;
+    const model = pick(`LIVE_EDITS_${NAME}_MODEL`, entry[`${name}Model`] ?? inherited ?? (agent === 'claude' ? CLAUDE_MODELS[name] : ''));
+    if (agent === 'local' && local.via === 'claude' && !model) {
+      throw new Error(`project ${id}: set ${name}Model, the local model \`claude\` should ask ${local.baseUrl} for`);
+    }
+    return { agent, model };
+  };
 
   const data = resolve(repo, pick('LIVE_EDITS_DATA', entry.data ?? '.live-edits'));
   return {
@@ -72,8 +105,9 @@ function projectConfig(id, entry, daemon) {
       tmp: join(data, 'tmp'),
     },
 
-    summarizerModel: pick('LIVE_EDITS_SUMMARIZER_MODEL', entry.summarizerModel ?? daemon.summarizerModel),
-    implementerModel: pick('LIVE_EDITS_IMPLEMENTER_MODEL', entry.implementerModel ?? daemon.implementerModel),
+    summarizer: role('summarizer'),
+    implementer: role('implementer'),
+    local,
     implementerBudgetUsd: String(pick('LIVE_EDITS_IMPLEMENTER_BUDGET', entry.implementerBudgetUsd ?? daemon.implementerBudgetUsd)),
 
     /** Optional command run with one argument (the message) for dev notifications. */
@@ -91,11 +125,21 @@ export function loadConfig(path = CONFIG_PATH) {
     port: Number(raw.port ?? 21784),
     whisperUrl: raw.whisperUrl ?? 'http://127.0.0.1:21782/inference',
     chrome: raw.chrome ?? '/usr/bin/google-chrome',
+    /** claude | codex | local, for both roles unless one is set on its own. */
+    agent: raw.agent ?? 'claude',
+    summarizerAgent: raw.summarizerAgent,
+    implementerAgent: raw.implementerAgent,
+    /** The two CLIs (a name on PATH, or a path). */
     claude: raw.claude ?? 'claude',
-    summarizerModel: raw.summarizerModel ?? 'claude-sonnet-5',
-    implementerModel: raw.implementerModel ?? 'claude-opus-5-5',
+    codex: raw.codex ?? 'codex',
+    /** Extra arguments for every `codex exec`, e.g. ["--profile", "work"]. */
+    codexArgs: raw.codexArgs ?? [],
+    local: raw.local ?? {},
+    summarizerModel: raw.summarizerModel,
+    implementerModel: raw.implementerModel,
     implementerBudgetUsd: raw.implementerBudgetUsd ?? 5,
   };
+  if (!Array.isArray(daemon.codexArgs)) throw new Error('"codexArgs" must be a list of arguments');
   const projects = new Map(
     Object.entries(raw.projects ?? {}).map(([id, entry]) => [id, projectConfig(id, entry, daemon)]),
   );

@@ -1,0 +1,21 @@
+{
+  "name": "@live-edits/example",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "An example site for livedit. Also holds the source of the livedit film (a @dhaakon/motion composition rendered to MP4), which is built separately.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:film": "vite build --mode film",
+    "render:film": "vite build --mode film && node scripts/render-film.mjs"
+  },
+  "devDependencies": {
+    "@dhaakon/motion": "^0.8.0",
+    "@dhaakon/ui": "^0.5.1",
+    "@vitejs/plugin-react": "^6.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.3.6"
+  }
+}

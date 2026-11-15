@@ -1,2 +1,6 @@
 node_modules
 packages/bar/dist
+packages/docs/dist
+packages/example/dist
+packages/example/.film-frames
+packages/example/dist-film

@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { now, compareVersions, bumpVersion, parseRow } from './store.mjs';
 import { git, run } from './run.mjs';
-import { ADD_IMAGE } from './claude.mjs';
+import { ADD_IMAGE } from './prompts.mjs';
 
 const pad = (id) => String(id).padStart(4, '0');
 
@@ -37,15 +37,15 @@ function lane(name, onSettled) {
  * -> preview -> land, plus version switching. Everything a project needs is
  * passed in, so the daemon can run any number of these side by side.
  */
-export function createWorkflow(project, { store, events, claude, releases }) {
+export function createWorkflow(project, { store, events, agent, releases }) {
   const { db, getSetting, setSetting, getRequest, updateRequest, notesFor, listVersions } = store;
   const { changed, logEvent, notifyDev } = events;
-  const { summarize, implement } = claude;
+  const { summarize, implement } = agent;
   const { build, dedupeAgainstCurrent, ensureDeps, linkDeps, switchCurrent, thumbnail } = releases;
   const { paths } = project;
 
   // ---------------------------------------------------------------- lanes
-  // Lane A runs Claude implementations, strictly one at a time. Lane B runs
+  // Lane A runs agent implementations, strictly one at a time. Lane B runs
   // publishes, discards and version switches, which are quick, so a five-minute
   // implementation never blocks the owner's ◀ ▶.
 
@@ -278,17 +278,36 @@ export function createWorkflow(project, { store, events, claude, releases }) {
     const worktree = join(paths.worktrees, pad(req.id));
     const exists = (await git(project.repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], { allowFail: true })).code === 0;
     await git(project.repo, exists ? ['worktree', 'add', worktree, branch] : ['worktree', 'add', '-b', branch, worktree, `refs/tags/${req.base_version}`]);
-    // Dependencies before Claude starts, so its own `npm run build` works.
+    // Dependencies before the agent starts, so its own `npm run build` works.
     await ensureDeps(worktree);
     linkDeps(worktree);
     return updateRequest(req.id, { branch, worktree });
   }
 
-  async function commitLeftovers(req) {
+  /**
+   * Commit whatever the agent left in the worktree. For an agent that commits
+   * its own work that is a stray edit. For one that can't (`whole`: Codex's
+   * sandbox keeps .git read-only), it is the whole pass, so the commit names
+   * the checklist it was working from.
+   */
+  async function commitLeftovers(req, { whole = false, said = '' } = {}) {
     const dirty = await git(req.worktree, ['status', '--porcelain']);
     if (!dirty) return;
     await git(req.worktree, ['add', '-A']);
-    await git(req.worktree, ['commit', '-m', `Live edit #${pad(req.id)}: remaining changes\n\nLive-Edit-Request: ${pad(req.id)}`]);
+    const items = whole ? (req.summary?.items ?? []).filter((i) => i.include) : [];
+    const trailer = `Live-Edit-Request: ${pad(req.id)}`;
+    let message = `Live edit #${pad(req.id)}: remaining changes\n\n${trailer}`;
+    if (whole && said) {
+      // A follow-up: what the owner said after seeing the preview.
+      message = [`Live edit #${pad(req.id)}: adjust after preview`, `${project.ownerName} (request #${pad(req.id)}):\n"${said.trim()}"`, trailer].join('\n\n');
+    } else if (items.length) {
+      message = [
+        items.length === 1 ? items[0].title : `Live edit #${pad(req.id)}: ${items.length} changes`,
+        `Requested by ${project.ownerName} (request #${pad(req.id)}):\n${items.map((item, i) => `${i + 1}. ${item.title}`).join('\n')}`,
+        trailer,
+      ].join('\n\n');
+    }
+    await git(req.worktree, ['commit', '-m', message]);
   }
 
   const throttle = (fn, ms) => {
@@ -309,7 +328,7 @@ export function createWorkflow(project, { store, events, claude, releases }) {
     setStatus(id, 'implementing', { error: null });
 
     const resume = Boolean(req.session_id);
-    const sessionId = req.session_id ?? randomUUID();
+    let sessionId = req.session_id ?? randomUUID();
 
     const notes = notesFor(id);
     const message = resumeAfterRestart
@@ -321,21 +340,24 @@ export function createWorkflow(project, { store, events, claude, releases }) {
     const progress = throttle((line) => logEvent(id, 'progress', line), 1500);
     let result = await implement({ cwd: req.worktree, sessionId, resume, message, addDirs: [paths.uploads], onProgress: progress });
     let cost = result.cost;
-    // Only remember the session once Claude has actually created it: an id
-    // saved before a crash would make every retry try to --resume a session
-    // that doesn't exist.
-    if (!resume && result.ran) updateRequest(id, { session_id: sessionId });
+    // Only remember the session once the agent has actually created it: an id
+    // saved before a crash would make every retry try to resume a session
+    // that doesn't exist. (Claude takes the id we chose; Codex returns its own.)
+    if (!resume && result.ran) {
+      sessionId = result.sessionId ?? sessionId;
+      updateRequest(id, { session_id: sessionId });
+    }
 
     if (!result.ok) {
       req = updateRequest(id, { cost_usd: req.cost_usd + cost });
       return fail(id, `The change didn't finish (${result.error ?? 'unknown error'}).`);
     }
-    await commitLeftovers(mustGet(id));
+    await commitLeftovers(mustGet(id), { whole: result.daemonCommits, said: followup?.text });
 
     setStatus(id, 'building');
     let built = await build(req.worktree, join(paths.previews, `req-${id}`));
     // Permission, disk and output-folder problems are the server's, not the
-    // code's: don't send Claude off to "fix" them.
+    // code's: don't send the agent off to "fix" them.
     const environmental = (log) => /EACCES|EPERM|ENOSPC|EROFS|prepare-out-dir/.test(log);
     if (!built.ok && !environmental(built.log)) {
       logEvent(id, 'progress', 'Fixing a build problem…');
@@ -345,7 +367,7 @@ export function createWorkflow(project, { store, events, claude, releases }) {
       });
       cost += retry.cost;
       if (retry.ok) result = retry;
-      await commitLeftovers(mustGet(id));
+      await commitLeftovers(mustGet(id), { whole: retry.daemonCommits });
       built = await build(req.worktree, join(paths.previews, `req-${id}`));
     }
     req = updateRequest(id, { cost_usd: mustGet(id).cost_usd + cost, report: result.report });
@@ -442,6 +464,19 @@ export function createWorkflow(project, { store, events, claude, releases }) {
         onProgress: (line) => logEvent(req.id, 'progress', line),
       });
       updateRequest(req.id, { cost_usd: mustGet(req.id).cost_usd + resolved.cost });
+      // An agent that can't commit leaves the files resolved but unstaged:
+      // finish the merge for it, unless a conflict marker is still there.
+      if (resolved.ok && resolved.daemonCommits) {
+        const unmerged = (await git(req.worktree, ['diff', '--name-only', '--diff-filter=U'])).split('\n').filter(Boolean);
+        // `git grep` exits 0 only when it finds something.
+        const marked = unmerged.length
+          ? await git(req.worktree, ['grep', '-lE', '^(<<<<<<<|>>>>>>>)( |$)', '--', ...unmerged], { allowFail: true })
+          : { code: 1 };
+        if (marked.code !== 0) {
+          await git(req.worktree, ['add', '-A']);
+          await git(req.worktree, ['commit', '--no-edit'], { allowFail: true });
+        }
+      }
       const conflicted = await git(req.worktree, ['diff', '--name-only', '--diff-filter=U']);
       const merging = existsSync(join(await git(req.worktree, ['rev-parse', '--git-dir']), 'MERGE_HEAD'));
       if (!resolved.ok || conflicted || merging) {

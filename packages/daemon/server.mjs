@@ -9,8 +9,8 @@ import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
 import { createReadStream, existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
-import { BAR_DIST, loadConfig } from './lib/config.mjs';
+import { basename, extname, join, resolve, sep } from 'node:path';
+import { BAR_DIST, DOCS_DIST, EXAMPLE_DIST, loadConfig } from './lib/config.mjs';
 import { now, parseRow } from './lib/store.mjs';
 import { transcribe } from './lib/transcribe.mjs';
 import { openProject } from './lib/project.mjs';
@@ -38,12 +38,33 @@ app.setErrorHandler((err, req, reply) => {
   reply.code(code).send({ error: err.message });
 });
 
-/** Liveness and which projects this daemon serves (no paths or secrets). */
+/** Liveness, which projects this daemon serves and who does their work (no paths or secrets). */
 app.get('/healthz', () => ({
   ok: true,
   default: config.defaultProject,
-  projects: [...projects.values()].map((p) => ({ id: p.config.id, name: p.config.name, landing: p.config.landing, ready: p.ready })),
+  projects: [...projects.values()].map((p) => ({
+    id: p.config.id, name: p.config.name, landing: p.config.landing, ready: p.ready,
+    // Which agent and model each role runs on ('' = the CLI's own default model).
+    summarizer: p.config.summarizer, implementer: p.config.implementer,
+  })),
 }));
+
+// The static sites that ship beside the daemon, when they have been built:
+// the documentation (packages/docs) and the example site (packages/example).
+const STATIC_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain' };
+for (const [mount, dist] of [['docs', DOCS_DIST], ['example', EXAMPLE_DIST]]) {
+  app.get(`/${mount}`, (req, reply) => reply.redirect(`/${mount}/`));
+  app.get(`/${mount}/*`, (req, reply) => {
+    const file = resolve(dist, req.params['*'] || 'index.html');
+    const type = STATIC_TYPES[extname(file)];
+    if (!file.startsWith(dist + sep) || !type || !existsSync(file)) {
+      return reply.code(404).type('text/plain').send(existsSync(dist) ? 'Not found.' : `This copy of livedit does not include the ${mount} site.`);
+    }
+    // Built assets carry a content hash in their name; the pages do not.
+    const cache = file.includes(`${sep}assets${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache';
+    return reply.header('Cache-Control', cache).type(type).send(createReadStream(file));
+  });
+}
 
 const STATUS_VISIBLE_DAYS = 3;
 const safeName = (name) => basename(name || 'file').replace(/[^\w.-]+/g, '_').slice(-80);
@@ -74,6 +95,18 @@ async function projectRoutes(app, { resolveProject }) {
     const file = join(BAR_DIST, 'bar.js');
     if (!existsSync(file)) return reply.code(404).type('application/javascript').send('/* edit bar not built */');
     return reply.header('Cache-Control', 'no-cache').type('application/javascript').send(createReadStream(file));
+  });
+
+  // The bar's typefaces (IBM Plex, from @dhaakon/ui). The bar may be injected
+  // into a page on another origin, and fonts are CORS-checked.
+  app.get('/fonts/:file', (req, reply) => {
+    const file = join(BAR_DIST, 'fonts', basename(req.params.file));
+    if (extname(file) !== '.woff2' || !existsSync(file)) return reply.code(404).send();
+    return reply
+      .header('Cache-Control', 'public, max-age=604800')
+      .header('Access-Control-Allow-Origin', '*')
+      .type('font/woff2')
+      .send(createReadStream(file));
   });
 
   app.get('/thumbs/:file', (req, reply) => {

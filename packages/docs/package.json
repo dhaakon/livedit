@@ -1,0 +1,19 @@
+{
+  "name": "@live-edits/docs",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "description": "The livedit documentation site, with a live demo of the edit bar on a simulated daemon.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@dhaakon/motion": "^0.8.0",
+    "@dhaakon/ui": "^0.5.1",
+    "@vitejs/plugin-react": "^6.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.3.6"
+  }
+}

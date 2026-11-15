@@ -1,13 +1,56 @@
 {
-  "name": "live-edits",
-  "private": true,
-  "version": "0.2.0",
+  "name": "@dhaakon/livedit",
+  "version": "0.2.1",
   "type": "module",
-  "description": "Voice-to-change editing for sites: a local daemon and an in-page edit bar.",
-  "workspaces": ["packages/*"],
+  "description": "Voice-to-change editing for websites: say what should change, review a checklist, and an agent (Claude Code, Codex or a local model) edits your own repository. A local daemon and an in-page edit bar.",
+  "keywords": [
+    "website",
+    "editor",
+    "voice",
+    "agent",
+    "claude",
+    "codex",
+    "ollama",
+    "local-llm",
+    "git",
+    "live-edit",
+    "dhaakon"
+  ],
+  "bin": {
+    "livedit": "packages/daemon/server.mjs"
+  },
+  "files": [
+    "packages/daemon/server.mjs",
+    "packages/daemon/lib",
+    "packages/daemon/bin",
+    "packages/daemon/prompts",
+    "packages/daemon/schemas",
+    "packages/bar/dist",
+    "packages/example/dist",
+    "README.md"
+  ],
+  "dependencies": {
+    "@fastify/multipart": "^9.4.0",
+    "fastify": "^5.12.8"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "start": "npm run start -w @live-edits/daemon",
-    "build:bar": "npm run build -w @live-edits/bar"
+    "build": "npm run build:bar && npm run build:docs && npm run build:example",
+    "build:bar": "npm run build -w @live-edits/bar",
+    "build:docs": "npm run build -w @live-edits/docs",
+    "dev:docs": "npm run dev -w @live-edits/docs",
+    "build:example": "npm run build -w @live-edits/example",
+    "dev:example": "npm run dev -w @live-edits/example",
+    "render:film": "npm run render:film -w @live-edits/example"
   },
-  "engines": { "node": ">=22.13" }
+  "engines": {
+    "node": ">=22.13"
+  }
 }
