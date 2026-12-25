@@ -21,5 +21,5 @@ if (params.get('bar') === 'open') {
     /* private mode: stays a tab */
   }
 }
-configure({ base: './demo/', ...createDemoDaemon() });
+configure({ base: './demo/', agent: 'the demo', ...createDemoDaemon() });
 mount({ theme, fonts: false });

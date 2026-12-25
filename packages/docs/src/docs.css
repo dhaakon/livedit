@@ -4,7 +4,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 body { margin: 0; background: var(--dhk-bg); }
 
 .docs { min-height: 100vh; }
-.docs .dhk-statusbar { padding-inline: 1.5rem; }
+.docs .dhk-statusbar, .docs .dhk-headernav { padding-inline: 1.5rem; }
 .docs-nav { position: sticky; top: 0; z-index: 10; background: var(--dhk-bg); }
 .docs-muted { color: var(--dhk-text-muted); }
 .docs-code { font-size: 0.86em; overflow-wrap: anywhere; }

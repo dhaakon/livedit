@@ -1,6 +1,6 @@
 // A pretend daemon for the docs demo: the edit bar talks to this through
 // configure({ fetch, events, navigate, viewing }) exactly as it would talk to
-// the real one. Nothing leaves the page, nothing is recorded or stored.
+// the real one. Nothing is sent to a server or stored.
 
 const days = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
 const STEP = 1600; // ms between simulated stages
@@ -126,7 +126,10 @@ export function createDemoDaemon() {
       const to = body.version ? state.versions.findIndex((v) => v.tag === body.version) : at + (body.step ?? 0);
       if (!state.versions[to]) return { error: 'That version is not available.', status: 404 };
       state.live = state.versions[to].tag;
-      return { ok: true, live: state.live };
+      viewing = 'live';
+      // The real bar reloads the page after this, which would lose the demo:
+      // with an empty answer it only refreshes itself.
+      return null;
     }],
   ];
 
@@ -138,7 +141,7 @@ export function createDemoDaemon() {
       if (!match) continue;
       const result = handler(match.slice(1), input);
       if (method !== 'GET') queueMicrotask(changed);
-      return new Response(JSON.stringify(result), { status: result.status ?? 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify(result), { status: result?.status ?? 200, headers: { 'Content-Type': 'application/json' } });
     }
     return new Response(JSON.stringify({ error: 'The demo daemon does not do that.' }), { status: 404 });
   }

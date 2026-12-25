@@ -3,6 +3,7 @@
   "version": "0.3.0",
   "type": "module",
   "description": "Voice-to-change editing for websites: say what should change, review a checklist, and an agent (Claude Code, Codex or a local model) edits your own repository. A local daemon and an in-page edit bar.",
+  "license": "MIT",
   "keywords": [
     "website",
     "editor",
@@ -48,6 +49,9 @@
     "dev:docs": "npm run dev -w @live-edits/docs",
     "build:example": "npm run build -w @live-edits/example",
     "dev:example": "npm run dev -w @live-edits/example",
+    "build:site": "npm run build:docs && npm run build -w @live-edits/site",
+    "dev:site": "npm run dev -w @live-edits/site",
+    "test:site": "npm test -w @live-edits/site",
     "render:film": "npm run render:film -w @live-edits/example",
     "dev:ink": "npm run dev:ink -w @live-edits/bar"
   },

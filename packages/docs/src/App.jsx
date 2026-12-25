@@ -105,7 +105,8 @@ node bin/rebuild-release.mjs --project example-site v1.3.0`;
 const EMBED = `<script>
   window.__LIVE_EDITS_CONFIG__ = {
     base: '/_live-edits/p/example-site/',
-    theme: 'light' // or 'dark', or 'auto' to follow the OS
+    theme: 'light', // or 'dark', or 'auto' to follow the OS
+    agent: 'Codex' // what the bar calls whoever does the work; 'Claude' if left out
   };
 </script>
 <script src="/_live-edits/p/example-site/bar.js" defer></script>`;
@@ -117,7 +118,7 @@ const PACKAGES = [
 ];
 
 const ENV = [
-  { name: 'LIVE_EDITS_TOKEN', what: 'Access code the bar must send for this project.' },
+  { name: 'LIVE_EDITS_TOKEN', what: 'Access code the bar must send for this project. Without one, anyone who can open the address you edit at can change the site.' },
   { name: 'LIVE_EDITS_AGENT · LIVE_EDITS_SUMMARIZER_AGENT · LIVE_EDITS_IMPLEMENTER_AGENT', what: 'Which agent this project uses: claude, codex or local. See Models.' },
   { name: 'LIVE_EDITS_IMPLEMENTER_MODEL · LIVE_EDITS_SUMMARIZER_MODEL · LIVE_EDITS_IMPLEMENTER_BUDGET', what: 'Per-project overrides of the daemon defaults.' },
   { name: 'LIVE_EDITS_NOTIFY_CMD', what: 'Command run with one argument (a message) on publishes, switches and failures.' },
@@ -148,7 +149,7 @@ const Section = ({ id, index, label, children }) => (
 export function App() {
   return (
     <DhaakonProvider as="main" className="docs">
-      <StatusBar status="Local-first" items={['v0.2.1', 'Node ≥ 22.13', 'claude · codex · local']} />
+      <StatusBar status="Local-first" items={[`v${__LIVEDIT_VERSION__}`, 'Node ≥ 22.13', 'claude · codex · local']} />
       <HeaderNav className="docs-nav" brand="livedit" mark={null} links={NAV} end={<Badge tone="accent">Demo below ↘</Badge>} />
 
       <header className="docs-hero">
@@ -181,7 +182,9 @@ export function App() {
         <Run />
         <FieldNote label="Try it">
           The <strong>Edit</strong> tab in the corner of this page is the real edit bar, talking to a simulated
-          daemon. Type a note, tap <em>Done</em>, check the list, preview and publish — nothing leaves this page.
+          daemon. Type a note, tap <em>Done</em>, check the list, preview and publish. It all stays in this tab. If
+          you record a note, your browser writes down what it hears, and some browsers send the sound to a web service
+          for that.
         </FieldNote>
       </header>
 
@@ -207,7 +210,7 @@ export function App() {
           title="One daemon, any number of projects."
           lead={
             <>
-              Requirements: Node ≥ 22.13, git, the <code className="dhk-mono">claude</code> or{' '}
+              Requirements: a site built with Vite, Node ≥ 22.13, git, the <code className="dhk-mono">claude</code> or{' '}
               <code className="dhk-mono">codex</code> CLI (logged in) or a local model server, and for voice notes a <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a> server
               (<code className="dhk-mono">whisper-server --convert</code>).
             </>
@@ -219,6 +222,12 @@ export function App() {
           Each project keeps its data in <code className="dhk-mono">&lt;repo&gt;/.live-edits/</code> (gitignore it) and
           its secrets in its own <code className="dhk-mono">.env</code>, which the daemon reads per project. It is
           never loaded into the daemon's environment.
+        </FieldNote>
+        <FieldNote label="Pictures in History">
+          The daemon opens each version at <code className="dhk-mono">previewSiteUrl</code> and takes a picture of it.
+          That needs Chrome at <code className="dhk-mono">/usr/bin/google-chrome</code>, or its path in{' '}
+          <code className="dhk-mono">"chrome"</code> next to <code className="dhk-mono">"port"</code>. Without either,
+          History works without pictures.
         </FieldNote>
         <Table caption="Project .env" columns={twoColumns('Variable')} data={ENV} rowKey={(row) => row.name} />
       </Section>

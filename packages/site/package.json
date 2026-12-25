@@ -1,0 +1,21 @@
+{
+  "name": "@live-edits/site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "livedit.dhaakon.com: the page that shows what livedit does, by letting visitors change it with the real edit bar.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --ssr src/server.jsx --outDir dist-server && node scripts/finish.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "pictures": "node scripts/pictures.mjs"
+  },
+  "devDependencies": {
+    "@dhaakon/motion": "^0.8.0",
+    "@dhaakon/ui": "file:../../vendor/dhaakon-ui-1.0.0.tgz",
+    "@vitejs/plugin-react": "^6.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.3.6"
+  }
+}

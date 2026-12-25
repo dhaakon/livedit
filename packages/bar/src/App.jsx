@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Button, ButtonGroup, DhaakonProvider, Input, Spinner, useToast } from '@dhaakon/ui';
 import { CssMotionConfig, cssMotion, useMotionValue } from '@dhaakon/motion/react';
-import { api, ApiError, currentView, setToken, subscribe, view } from './api.js';
+import { agentName, api, ApiError, currentView, setToken, subscribe, view } from './api.js';
 import { canRecord, startRecording } from './recorder.js';
 import { pickElement } from './picker.js';
 import { createInkSurface } from './ink/surface.js';
@@ -28,8 +28,11 @@ const REST = { opacity: 1, transform: 'none' };
 const TOAST_LABEL = { neutral: 'Live edits', success: 'Got it', danger: 'That didn’t work', accent: 'Your turn' };
 
 export function App({ host, theme }) {
+  // The bar is in English on every site. Without a locale the kit takes the
+  // page's, and would lay the bar out right to left on an Arabic one. The label
+  // tells its messages from those of a site that is built on the kit itself.
   return (
-    <DhaakonProvider theme={theme} className="le">
+    <DhaakonProvider theme={theme} locale="en" toasts={{ label: 'Edit bar messages' }} className="le">
       <CssMotionConfig tokens={motionTokens}>
         <Bar host={host} />
       </CssMotionConfig>
@@ -203,7 +206,7 @@ function Bar({ host }) {
         await api(`requests/${followupFor}/followup`, { method: 'POST', body: { noteIds: [id] } });
         setFollowupFor(null);
         setPanel('changes');
-        say('Claude is adjusting the change.', 'success');
+        say(`${agentName[0].toUpperCase()}${agentName.slice(1)} is adjusting the change.`, 'success');
       } else {
         say(sketched ? 'Sketch saved. Add more, or tap Done.' : 'Note saved. Add more, or tap Done.', 'success');
       }
@@ -311,10 +314,16 @@ function Bar({ host }) {
 
   async function done() {
     const id = await call(() => api('requests', { method: 'POST', body: {} }).then((r) => r.id));
-    if (id) setPanel('changes');
+    if (id) openPanel('changes');
   }
 
-  const toggle = (name) => setPanel(panel === name ? null : name);
+  // Opening a panel is what the last message asked for, and on a phone that
+  // message would lie over the panel's buttons.
+  function openPanel(name) {
+    hush();
+    setPanel(name);
+  }
+  const toggle = (name) => (panel === name ? setPanel(null) : openPanel(name));
 
   if (!data && !needToken) {
     return (
@@ -389,7 +398,7 @@ function Bar({ host }) {
               viewing={viewing}
               onNotQuite={(id) => {
                 setFollowupFor(id);
-                setPanel('type');
+                openPanel('type');
               }}
             />
           )}
@@ -434,7 +443,7 @@ function Bar({ host }) {
             <span className="dhk-eyebrow">Reply · change #{followupFor}</span>
             <span>
               Add a photo if you like, then record or{' '}
-              <Button variant="link" onClick={() => setPanel('type')}>type it</Button>.
+              <Button variant="link" onClick={() => openPanel('type')}>type it</Button>.
             </span>
             <Button variant="link" onClick={() => setFollowupFor(null)}>Cancel</Button>
           </div>

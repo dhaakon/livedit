@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@dhaakon/motion": "^0.8.0",
-    "@dhaakon/ui": "^0.5.1",
+    "@dhaakon/ui": "file:../../vendor/dhaakon-ui-1.0.0.tgz",
     "@vitejs/plugin-react": "^6.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

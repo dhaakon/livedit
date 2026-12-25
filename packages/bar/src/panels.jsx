@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Button, Checkbox, Input, Radio, RadioGroup, Spinner, Textarea } from '@dhaakon/ui';
 import { ProgressSteps } from '@dhaakon/ui/app';
-import { api, BASE, sketchUrl, view } from './api.js';
+import { agentName, api, BASE, sketchUrl, view } from './api.js';
 import { canRecord } from './recorder.js';
 import { StaggerItem } from './motion.jsx';
 import { ArrowRightIcon, CheckIcon, DrawIcon, PhotoIcon, TargetIcon } from './icons.jsx';
@@ -95,7 +95,7 @@ export function TypePanel({ followup, saving, files, sketched, onAddPhoto, onSav
       )}
       {sketched && <p className="le-muted le-small le-inline"><DrawIcon /> Your sketch goes with this.</p>}
       <div className="le-actions">
-        <Button type="submit" variant="primary" disabled={saving || !ready}>{followup ? 'Send to Claude' : 'Save note'}</Button>
+        <Button type="submit" variant="primary" disabled={saving || !ready}>{followup ? `Send to ${agentName}` : 'Save note'}</Button>
         <Button variant="outline" onClick={onAddPhoto} iconStart={<PhotoIcon />}>{files.length ? 'Add another' : 'Add photo'}</Button>
         {canRecord() && <Button variant="outline" onClick={onRecordInstead} iconStart={<span className="le-dot" aria-hidden="true" />}>Record instead</Button>}
         <Button variant="link" onClick={onCancel}>Cancel</Button>
@@ -160,7 +160,7 @@ function RequestBody({ r, data, call, viewing, onNotQuite }) {
           body: { items, questions: qs.map((q, i) => ({ answer: answerOf(q, i) })) },
         }),
       );
-      await call(() => api(`requests/${r.id}/submit`, { method: 'POST' }), rethink ? 'Thanks — updating the list.' : 'Sent to Claude.');
+      await call(() => api(`requests/${r.id}/submit`, { method: 'POST' }), rethink ? 'Thanks — updating the list.' : `Sent to ${agentName}.`);
     };
     const patch = (i, change) => setItems((all) => all.map((x, j) => (j === i ? { ...x, ...change } : x)));
     return (
@@ -191,7 +191,7 @@ function RequestBody({ r, data, call, viewing, onNotQuite }) {
           <OlderNote live={r.base_version} latest={r.latest_at_creation} versions={data.versions} />
         )}
         <div className="le-actions">
-          <Button variant="primary" onClick={submit} disabled={!canSend}>{rethink ? 'Update the list' : 'Send to Claude'}</Button>
+          <Button variant="primary" onClick={submit} disabled={!canSend}>{rethink ? 'Update the list' : `Send to ${agentName}`}</Button>
           <Button variant="link" onClick={discard}>Discard</Button>
         </div>
       </>
@@ -202,7 +202,7 @@ function RequestBody({ r, data, call, viewing, onNotQuite }) {
   const asks = report.filter((i) => i.status === 'needs_clarification');
   const sendAnswers = () => {
     const text = asks.map((a, i) => `Q: ${a.question}\nA: ${answers[`r${i}`] ?? ''}`).join('\n\n');
-    return call(() => api(`requests/${r.id}/followup`, { method: 'POST', body: { text } }), 'Thanks — Claude is on it.');
+    return call(() => api(`requests/${r.id}/followup`, { method: 'POST', body: { text } }), `Thanks — ${agentName} is on it.`);
   };
 
   return (

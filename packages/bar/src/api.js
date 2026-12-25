@@ -18,20 +18,24 @@ let transportFetch = (...args) => fetch(...args);
 let customEvents = null;
 let customNavigate = null;
 let customView = null;
+/** Whoever does the work, as the bar's buttons and messages name them. */
+export let agentName = 'Claude';
 
 /**
  * Override how the bar reaches the daemon. `base` must end with "/".
  * A host without a real daemon behind a URL (the docs demo, a browser
  * extension) can also supply `events(onMessage) => stop` in place of the
  * event stream, and `navigate(target, path)` / `viewing()` in place of the
- * preview cookie and redirect.
+ * preview cookie and redirect. `agent` names whoever does the work, where that
+ * is not Claude: "Send to Codex", "Send to the demo".
  */
-export function configure({ base, fetch: customFetch, events, navigate, viewing } = {}) {
+export function configure({ base, fetch: customFetch, events, navigate, viewing, agent } = {}) {
   if (base) BASE = base.endsWith('/') ? base : `${base}/`;
   if (customFetch) transportFetch = customFetch;
   if (events) customEvents = events;
   if (navigate) customNavigate = navigate;
   if (viewing) customView = viewing;
+  if (agent) agentName = agent;
 }
 
 const TOKEN_KEY = 'live-edits-token';

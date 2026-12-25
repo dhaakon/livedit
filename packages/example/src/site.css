@@ -4,7 +4,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 body { margin: 0; background: var(--dhk-bg); }
 
 .ex { min-height: 100vh; }
-.ex .dhk-statusbar { padding-inline: 1.5rem; }
+.ex .dhk-statusbar, .ex .dhk-headernav { padding-inline: 1.5rem; }
 .ex-nav { position: sticky; top: 0; z-index: 10; background: var(--dhk-bg); }
 .ex-muted { color: var(--dhk-text-muted); }
 .ex code.dhk-mono { font-size: 0.88em; }
@@ -31,6 +31,8 @@ body { margin: 0; background: var(--dhk-bg); }
 .ex-hero__lead .dhk-prose-serif { font-size: var(--dhk-text-xl); line-height: 1.35; font-weight: 300; }
 .ex-hero__links { display: flex; flex-wrap: wrap; gap: var(--dhk-space-6); padding-top: var(--dhk-space-2); }
 .ex-said { border-block: 1px solid var(--dhk-border); }
+/* Under reduced motion the strip stands still as a list: keep it off the screen's edge. */
+@media (prefers-reduced-motion: reduce) { .ex-said { padding-inline: var(--dhk-gutter); } }
 
 .ex-section { padding-block: clamp(3rem, 6vw, 5rem); border-top: 1px solid var(--dhk-border); display: grid; gap: var(--dhk-space-6); }
 .ex-section > * { min-width: 0; }

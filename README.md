@@ -19,6 +19,7 @@ locally developed site comes next.
 | `packages/daemon` | The local server: notes, whisper transcription, the summarizer and implementer (`claude -p`, `codex exec` or a local model), worktrees, previews, landing, per-project SQLite, live events |
 | `packages/bar` | The edit bar: one self-contained shadow-DOM script a host injects into the page |
 | `packages/docs` | The documentation site, with the edit bar running on a simulated daemon |
+| `packages/site` | [livedit.dhaakon.com](https://livedit.dhaakon.com): a page that visitors change with the real edit bar, read by a short list of rules instead of an agent |
 | `packages/example` | An example site ("Middle management for your creative vision"), with the edit bar running on a simulated daemon |
 
 ## Design
@@ -26,7 +27,8 @@ locally developed site comes next.
 The edit bar and the docs are built on [`@dhaakon/ui`](https://ui.dhaakon.com)
 (paper and ink, hairlines, sharp corners, IBM Plex) and
 [`@dhaakon/motion`](https://motion.dhaakon.com). Both are build-time
-dependencies only: the bar still ships as one script.
+dependencies only: the bar still ships as one script. `@dhaakon/ui` 1.0.0 is
+installed from `vendor/`, because it is not on npm yet.
 
 - **Components.** Controls are the kit's (`Button`, `Input`, `Textarea`,
   `Checkbox`, `RadioGroup`, `Badge`, `Alert`, `Spinner`, toasts,
@@ -59,8 +61,13 @@ dependencies only: the bar still ships as one script.
 ```sh
 npm run dev:docs     # the docs and the bar demo, with hot reload, on :5176
 npm run dev:example  # the example site, on :5177
+npm run dev:site     # livedit.dhaakon.com, on :5179
 npm run dev:ink      # the brush lab: tune the pen's feel, see latency numbers, on :5178
 ```
+
+`deploy/site.sh` tests, builds and publishes `packages/site`. Where it goes is
+in `.env`; the script says what it needs. `deploy/preview.Dockerfile`
+serves the same build on the network first, to look at.
 
 ## Install
 
@@ -81,9 +88,10 @@ npm install
 npm run build        # the edit bar (build:bar), the docs (build:docs) and the example (build:example)
 ```
 
-Requirements: Node ≥ 22.13, git, an agent (the `claude` or `codex` CLI, logged
-in, or a local model server: see [Models](#models)), and for voice notes a
-[whisper.cpp](https://github.com/ggml-org/whisper.cpp) server
+Requirements: a site built with Vite (releases and previews are made with the
+site's own `vite build`), Node ≥ 22.13, git, an agent (the `claude` or `codex`
+CLI, logged in, or a local model server: see [Models](#models)), and for voice
+notes a [whisper.cpp](https://github.com/ggml-org/whisper.cpp) server
 (`whisper-server --convert`).
 
 ### Daemon config
@@ -109,13 +117,17 @@ in, or a local model server: see [Models](#models)), and for voice notes a
 }
 ```
 
+For the pictures in History, the daemon opens each version at `previewSiteUrl`
+with Chrome (`/usr/bin/google-chrome`, or the path in `"chrome"` next to
+`"port"`). Without either, History works without pictures.
+
 Each project keeps its data in `<repo>/.live-edits/` (gitignore it) and its
 secrets in its own `.env`, which the daemon reads per project (it is never
 loaded into the daemon's environment):
 
 | Variable | |
 |---|---|
-| `LIVE_EDITS_TOKEN` | Access code the bar must send for this project |
+| `LIVE_EDITS_TOKEN` | Access code the bar must send for this project. Without one, anyone who can open the address you edit at can change the site |
 | `LIVE_EDITS_AGENT`, `LIVE_EDITS_SUMMARIZER_AGENT`, `LIVE_EDITS_IMPLEMENTER_AGENT` | Which agent this project uses: `claude`, `codex` or `local` (see [Models](#models)) |
 | `LIVE_EDITS_IMPLEMENTER_MODEL`, `LIVE_EDITS_SUMMARIZER_MODEL`, `LIVE_EDITS_IMPLEMENTER_BUDGET` | Per-project overrides of the daemon defaults |
 | `LIVE_EDITS_NOTIFY_CMD` | Command run with one argument (a message) on publishes, switches and failures |
@@ -265,4 +277,11 @@ keeps working unchanged:
 A host that injects the bar some other way sets
 `window.__LIVE_EDITS_CONFIG__ = { base: '…/p/<project>/', theme: 'light' }`
 before the script loads (`theme` is optional: `light`, `dark` or `auto`), or
-calls `LiveEditsBar.configure()`.
+calls `LiveEditsBar.configure()`. The bar's buttons say "Send to Claude"; where
+something else does the work, `agent: 'Codex'` changes the name.
+
+## License
+
+[MIT](LICENSE). The bar's typefaces are IBM Plex, under the SIL Open Font
+License 1.1 (`packages/bar/dist/fonts/OFL.txt`). Third-party dependencies keep
+their own licenses.

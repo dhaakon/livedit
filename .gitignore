@@ -2,5 +2,8 @@ node_modules
 packages/bar/dist
 packages/docs/dist
 packages/example/dist
+packages/site/dist
+packages/site/dist-server
 packages/example/.film-frames
 packages/example/dist-film
+.env

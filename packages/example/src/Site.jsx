@@ -219,7 +219,7 @@ export function Site() {
           </div>
         </header>
 
-        <LogoMarquee className="ex-said" logos={SAID} speed={46} arrow={false} aria-hidden="true" />
+        <LogoMarquee className="ex-said" logos={SAID} speed={46} arrow={false} aria-label="Things people say to it" />
       </div>
 
       <Section id="how" index="01" label="How it works">
@@ -228,7 +228,7 @@ export function Site() {
           title="Five handoffs between a sentence and a live site."
           subtitle="Each one leaves something you can read: a note, a checklist, a commit, a preview, a version."
         />
-        <Segmented options={STAGES.map(({ value, label }) => ({ value, label }))} value={stage} onValueChange={setStage} aria-label="Stage" />
+        <Segmented options={STAGES.map(({ value, label }) => ({ value, label }))} value={stage} onChange={setStage} aria-label="Stage" />
         <div className="ex-stage" key={current.value}>
           <cssMotion.div className="ex-stage__copy" initial={{ opacity: 0, transform: 'translateY(14px)' }} animate={{ opacity: 1, transform: 'none' }} transition="surface.enter">
             <h3 className="ex-stage__title">{current.title}</h3>
@@ -244,7 +244,7 @@ export function Site() {
           title="Bring your own model."
           subtitle="livedit is the manager, not the talent. Claude, Codex, or a model running on your own machine: it is one line of config, and you can change your mind."
         />
-        <Segmented options={AGENTS.map(({ value, label }) => ({ value, label }))} value={agentName} onValueChange={setAgentName} aria-label="Agent" />
+        <Segmented options={AGENTS.map(({ value, label }) => ({ value, label }))} value={agentName} onChange={setAgentName} aria-label="Agent" />
         <div className="ex-stage" key={agent.value}>
           <cssMotion.div className="ex-stage__copy" initial={{ opacity: 0, transform: 'translateY(14px)' }} animate={{ opacity: 1, transform: 'none' }} transition="surface.enter">
             <h3 className="ex-stage__title">{agent.title}</h3>
@@ -265,7 +265,7 @@ export function Site() {
           title="It doesn't build you a site. It changes yours."
           subtitle="Site builders rent you a template. Prompt-to-app tools hand you a stranger's project. Neither starts from the thing you already made."
         />
-        <Table columns={VERSUS_COLUMNS} data={VERSUS} rowKey={(row) => row.what} />
+        <Table aria-label="livedit next to a site builder and a prompt-to-app tool" columns={VERSUS_COLUMNS} data={VERSUS} rowKey={(row) => row.what} />
       </Section>
 
       <Section id="org" index="04" label="The org chart">

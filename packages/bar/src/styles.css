@@ -56,7 +56,10 @@
   background: color-mix(in srgb, var(--dhk-text) 86%, var(--dhk-bg)); border-color: var(--dhk-text); color: var(--dhk-bg);
 }
 .le .dhk-btn--link:hover { color: var(--dhk-text); text-decoration-thickness: 2px; }
-.le .dhk-radio[data-selected][data-hovered] .dhk-radio__dot { background: var(--dhk-text); border-color: var(--dhk-text); }
+/* Not in forced colours, where the kit marks the picked answer with system colours. */
+@media (forced-colors: none) {
+  .le .dhk-radio[data-selected][data-hovered] .dhk-radio__dot { background: var(--dhk-text); border-color: var(--dhk-text); }
+}
 
 /* Record: the dot is the orange; it swells with the microphone level. */
 .le-dot { display: block; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
@@ -152,8 +155,9 @@
 .le-older.dhk-alert { margin: 12px 0 0; }
 audio { height: 30px; max-width: 220px; }
 
-/* Where a change is on its way from notes to live. */
-.le-steps.dhk-steps { margin: 12px 0 4px; }
+/* Where a change is on its way from notes to live. The names are short, so all
+   five share one row; the kit would wrap steps narrower than 9rem. */
+.le-steps.dhk-steps { flex-wrap: nowrap; margin: 12px 0 4px; }
 .le-steps .dhk-step { gap: 6px; padding: 6px 6px 0 0; }
 .le-steps .dhk-step[data-state='complete'] { border-color: var(--dhk-text); }
 .le-steps .dhk-step[data-state='complete'] .dhk-step__index { color: var(--dhk-text-muted); }

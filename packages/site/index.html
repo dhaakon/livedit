@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>livedit: say it, see it change</title>
+    <meta name="description" content="An edit bar for the website you already have. Say what should change, and an agent changes it in your own repository. You see it before anyone else does." />
+    <link rel="canonical" href="https://livedit.dhaakon.com/" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" sizes="any" />
+    <meta name="theme-color" content="#f0eee8" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://livedit.dhaakon.com/" />
+    <meta property="og:title" content="livedit: say it, see it change" />
+    <meta property="og:description" content="An edit bar for the website you already have. Say what should change, and an agent changes it in your own repository." />
+    <meta property="og:image" content="https://livedit.dhaakon.com/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Say it. See it change. The word change is ringed in orange pen." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // The page opens by building itself, once per visit. Until its script is
+      // ready, show nothing instead of the finished page it is about to undo.
+      try {
+        if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('livedit-opened')) {
+          document.documentElement.classList.add('opening');
+          sessionStorage.setItem('livedit-opened', '1');
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      html.opening { background: #fff !important; }
+      html.opening body { visibility: hidden; animation: opening 0s 4s forwards; }
+      @keyframes opening { to { visibility: visible; } }
+    </style>
+    <noscript><style>.section__in { opacity: 1 !important; transform: none !important; } .cta, .command__copy span, .try, .log__again, .film__toggle, .tools__go { display: none; }</style></noscript>
+  </head>
+  <body>
+    <div id="root"><!--page--></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
